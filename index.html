@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lector de Fichas Clínicas</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600;700&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #21262d;
+    --border: #30363d;
+    --accent: #00d4aa;
+    --accent2: #0ea5e9;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --text: #e6edf3;
+    --muted: #7d8590;
+    --success: #3fb950;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Sora', sans-serif;
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+
+  .header .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+
+  .header .logo-icon {
+    font-size: 32px;
+    -webkit-text-fill-color: initial;
+  }
+
+  .header p {
+    color: var(--muted);
+    font-size: 14px;
+    margin-top: 6px;
+    font-weight: 300;
+  }
+
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    background: var(--surface);
+    position: relative;
+    margin-bottom: 24px;
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(0, 212, 170, 0.05);
+  }
+
+  .upload-zone input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  .upload-icon { font-size: 48px; margin-bottom: 12px; }
+
+  .upload-zone h3 {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .upload-zone p {
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .preview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .preview-img {
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    aspect-ratio: 3/4;
+    border: 2px solid var(--border);
+  }
+
+  .preview-img img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+  }
+
+  .preview-img .remove-btn {
+    position: absolute;
+    top: 4px; right: 4px;
+    background: rgba(0,0,0,0.7);
+    border: none;
+    color: white;
+    border-radius: 50%;
+    width: 22px; height: 22px;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .preview-img .status-badge {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    padding: 4px 6px;
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    text-align: center;
+    font-weight: 500;
+  }
+
+  .status-badge.pending  { background: rgba(125,133,144,0.85); }
+  .status-badge.loading  { background: rgba(14,165,233,0.85); }
+  .status-badge.done     { background: rgba(63,185,80,0.85); }
+  .status-badge.error    { background: rgba(239,68,68,0.85); }
+
+  .btn {
+    width: 100%;
+    padding: 14px;
+    border-radius: 10px;
+    border: none;
+    font-family: 'Sora', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #0d1117;
+  }
+
+  .btn-primary:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    margin-top: 10px;
+  }
+
+  .progress-bar {
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 4px;
+    margin: 16px 0;
+    overflow: hidden;
+    display: none;
+  }
+
+  .progress-bar.active { display: block; }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 4px;
+    transition: width 0.4s ease;
+  }
+
+  /* RESULTS */
+  .results-section { margin-top: 32px; }
+
+  .results-section h2 {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .record-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+
+  .record-header {
+    background: var(--surface2);
+    padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .record-header .name {
+    font-weight: 600;
+    font-size: 15px;
+  }
+
+  .record-header .meta {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    margin-top: 2px;
+  }
+
+  .record-badge {
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-weight: 600;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .badge-ok   { background: rgba(63,185,80,0.15); color: var(--success); border: 1px solid rgba(63,185,80,0.3); }
+  .badge-warn { background: rgba(245,158,11,0.15); color: var(--warn); border: 1px solid rgba(245,158,11,0.3); }
+  .badge-err  { background: rgba(239,68,68,0.15); color: var(--danger); border: 1px solid rgba(239,68,68,0.3); }
+
+< truncated lines 246-645 >
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: base64 } },
+          { type: 'text', text: prompt }
+        ]
+      }]
+    })
+  });
+
+  if (!response.ok) {
+    const err = await response.json();
+    throw new Error(err.error?.message || 'Error de API');
+  }
+
+  const resp = await response.json();
+  const text = resp.content.map(b => b.text || '').join('').trim();
+  const clean = text.replace(/```json|```/g, '').trim();
+  return JSON.parse(clean);
+}
+
+// ── Calcular diagnóstico ──────────────────────────────────────────────────────
+function calcDiag(rx) {
+  const n = v => { const f = parseFloat(v); return isNaN(f) ? null : f; };
+  const esf_od = n(rx.od.esf), esf_oi = n(rx.oi.esf);
+  const cil_od = n(rx.od.cil), cil_oi = n(rx.oi.cil);
+  const add    = n(rx.od.add) || n(rx.oi.add);
+  const diags  = [];
+  if ((esf_od !== null && esf_od < 0) || (esf_oi !== null && esf_oi < 0)) diags.push('MIOPÍA H52.1');
+  if ((esf_od !== null && esf_od > 0) || (esf_oi !== null && esf_oi > 0)) diags.push('HIPERMETROPÍA H52.0');
+  if ((cil_od !== null && cil_od !== 0) || (cil_oi !== null && cil_oi !== 0)) diags.push('ASTIGMATISMO H52.2');
+  if (add !== null && add > 0) diags.push('PRESBICIA H52.4');
+  if (diags.length === 0 && esf_od === 0 && esf_oi === 0) diags.push('EMETROPÍA');
+  return diags.join(' , ');
+}
+
+// ── Renderizar resultados ─────────────────────────────────────────────────────
+function renderResults() {
+  recordsList.innerHTML = '';
+  results.forEach((r, i) => {
+    if (r.error) {
+      recordsList.innerHTML += `
+        <div class="record-card">
+          <div class="record-header">
+            <div><div class="name">⚠️ Error — ${r.imgName}</div></div>
+            <span class="record-badge badge-err">ERROR</span>
+          </div>
+          <div class="record-body"><p style="color:var(--danger);font-size:13px">${r.error}</p></div>
+        </div>`;
+      return;
+    }
+
+    const diagCalc = calcDiag(r.rx_final || { od:{}, oi:{} });
+    const confClass = r.confianza === 'alta' ? 'badge-ok' : r.confianza === 'media' ? 'badge-warn' : 'badge-err';
+    const confDot   = r.confianza === 'alta' ? 'conf-high' : r.confianza === 'media' ? 'conf-med' : 'conf-low';
+
+    const card = document.createElement('div');
+    card.className = 'record-card';
+    card.id = `card_${i}`;
+    card.innerHTML = `
+      <div class="record-header">
+        <div>
+          <div class="name">${r.nombres || '?'} ${r.apellidos || ''}</div>
+          <div class="meta">CI: ${r.cedula || '—'} · ${r.fecha || '—'} · ${r.brigada || '—'}</div>
+        </div>
+        <span class="record-badge ${confClass}">
+          <span class="confidence-dot ${confDot}"></span>
+          ${r.confianza || '?'}
+        </span>
+      </div>
+      <div class="record-body">
+
+        <div class="section-title">Datos personales</div>
+        <div class="field-grid">
+          ${field('Nombres', `names_${i}`, r.nombres)}
+          ${field('Apellidos', `apell_${i}`, r.apellidos)}
+          ${field('Cédula', `ced_${i}`, r.cedula)}
+          ${field('Fecha', `fecha_${i}`, r.fecha)}
+          ${field('Edad', `edad_${i}`, r.edad)}
+          ${field('Sexo', `sexo_${i}`, r.sexo)}
+          ${field('Teléfono', `tel_${i}`, r.telefono)}
+          ${field('F. Nacimiento', `fnac_${i}`, r.f_nacimiento)}
+        </div>
+        <div class="field-grid one" style="margin-top:8px">
+          ${field('Dirección', `dir_${i}`, r.direccion)}
+          ${field('Email', `email_${i}`, r.email)}
+        </div>
+
+        <div class="section-title">RX Final</div>
+        ${rxTable(r.rx_final, `rxf_${i}`)}
+
+        <div class="section-title">Agudeza Visual</div>
+        ${avTable(r.agudeza_visual, `av_${i}`)}
+
+        <div class="section-title">Diagnóstico calculado</div>
+        <div class="diag-box">${diagCalc || '— sin datos suficientes —'}</div>
+
+        ${r.observaciones || r.notas ? `
+        <div class="section-title">Observaciones / Notas</div>
+        <div class="field-grid one">
+          ${field('Observaciones', `obs_${i}`, r.observaciones)}
+          ${field('Notas', `notas_${i}`, r.notas)}
+        </div>` : ''}
+
+        <button class="copy-row-btn" id="copybtn_${i}" onclick="copyRow(${i})">
+          📋 Copiar fila para Google Sheets
+        </button>
+      </div>
+    `;
+    recordsList.appendChild(card);
+  });
+}
+
+function field(label, id, value) {
+  return `<div class="field">
+    <label>${label}</label>
+    <input id="${id}" value="${escHtml(value || '')}" placeholder="—">
+  </div>`;
+}
+
+function rxTable(rx, prefix) {
+  if (!rx) return '<p style="color:var(--muted);font-size:12px">No disponible</p>';
+  const eyes = ['od','oi'];
+  const cols = ['esf','cil','eje','add','alt','dnp','dp'];
+  return `<table class="rx-table">
+    <tr>
+      <th></th>
+      ${cols.map(c => `<th>${c.toUpperCase()}</th>`).join('')}
+    </tr>
+    ${eyes.map(eye => `<tr>
+      <td class="eye-label">${eye.toUpperCase()}</td>
+      ${cols.map(c => `<td><input id="${prefix}_${eye}_${c}" value="${escHtml((rx[eye]||{})[c]||'')}" placeholder=""></td>`).join('')}
+    </tr>`).join('')}
+  </table>`;
+}
+
+function avTable(av, prefix) {
+  if (!av) return '<p style="color:var(--muted);font-size:12px">No disponible</p>';
+  const eyes = ['od','oi'];
+  const cols = [['sin_rx_vl','SIN VL'],['sin_rx_vc','SIN VC'],['ph_vl','PH VL'],['ph_vc','PH VC'],['con_rx_vl','C/RX VL'],['con_rx_vc','C/RX VC']];
+  return `<table class="rx-table">
+    <tr>
+      <th></th>
+      ${cols.map(([,label]) => `<th>${label}</th>`).join('')}
+    </tr>
+    ${eyes.map(eye => `<tr>
+      <td class="eye-label">${eye.toUpperCase()}</td>
+      ${cols.map(([key]) => `<td><input id="${prefix}_${eye}_${key}" value="${escHtml((av[eye]||{})[key]||'')}" placeholder=""></td>`).join('')}
+    </tr>`).join('')}
+  </table>`;
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Copiar fila individual ────────────────────────────────────────────────────
+function copyRow(i) {
+  const g = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+  const rx = (p, eye, col) => g(`${p}_${eye}_${col}`);
+
+  const diag = document.querySelector(`#card_${i} .diag-box`)?.textContent?.trim() || '';
+
+  const cols = [
+    g(`fecha_${i}`), g(`names_${i}`), g(`apell_${i}`), g(`ced_${i}`),
+    g(`edad_${i}`), g(`sexo_${i}`), g(`fnac_${i}`), g(`tel_${i}`),
+    g(`dir_${i}`), g(`email_${i}`),
+    // AV OD
+    g(`av_${i}_od_sin_rx_vl`), g(`av_${i}_od_sin_rx_vc`),
+    g(`av_${i}_od_ph_vl`),     g(`av_${i}_od_ph_vc`),
+    g(`av_${i}_od_con_rx_vl`), g(`av_${i}_od_con_rx_vc`),
+    // AV OI
+    g(`av_${i}_oi_sin_rx_vl`), g(`av_${i}_oi_sin_rx_vc`),
+    g(`av_${i}_oi_ph_vl`),     g(`av_${i}_oi_ph_vc`),
+    g(`av_${i}_oi_con_rx_vl`), g(`av_${i}_oi_con_rx_vc`),
+    // RX FINAL OD
+    rx(`rxf_${i}`,'od','esf'), rx(`rxf_${i}`,'od','cil'), rx(`rxf_${i}`,'od','eje'),
+    rx(`rxf_${i}`,'od','add'), rx(`rxf_${i}`,'od','alt'), rx(`rxf_${i}`,'od','dnp'), rx(`rxf_${i}`,'od','dp'),
+    // RX FINAL OI
+    rx(`rxf_${i}`,'oi','esf'), rx(`rxf_${i}`,'oi','cil'), rx(`rxf_${i}`,'oi','eje'),
+    rx(`rxf_${i}`,'oi','add'), rx(`rxf_${i}`,'oi','alt'), rx(`rxf_${i}`,'oi','dnp'), rx(`rxf_${i}`,'oi','dp'),
+    diag, g(`obs_${i}`), g(`notas_${i}`)
+  ];
+
+  navigator.clipboard.writeText(cols.join('\t')).then(() => {
+    const btn = document.getElementById(`copybtn_${i}`);
+    btn.textContent = '✅ ¡Copiado!';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = '📋 Copiar fila para Google Sheets';
+      btn.classList.remove('copied');
+    }, 2500);
+    showToast('Fila copiada al portapapeles');
+  });
+}
+
+// ── Exportar todo CSV ─────────────────────────────────────────────────────────
+function exportAllCSV() {
+  const header = [
+    'FECHA','NOMBRES','APELLIDOS','CEDULA','EDAD','SEXO','F_NACIMIENTO','TELEFONO','DIRECCION','EMAIL',
+    'AV_OD_SINRX_VL','AV_OD_SINRX_VC','AV_OD_PH_VL','AV_OD_PH_VC','AV_OD_CONRX_VL','AV_OD_CONRX_VC',
+    'AV_OI_SINRX_VL','AV_OI_SINRX_VC','AV_OI_PH_VL','AV_OI_PH_VC','AV_OI_CONRX_VL','AV_OI_CONRX_VC',
+    'RXF_OD_ESF','RXF_OD_CIL','RXF_OD_EJE','RXF_OD_ADD','RXF_OD_ALT','RXF_OD_DNP','RXF_OD_DP',
+    'RXF_OI_ESF','RXF_OI_CIL','RXF_OI_EJE','RXF_OI_ADD','RXF_OI_ALT','RXF_OI_DNP','RXF_OI_DP',
+    'DIAGNOSTICO','OBSERVACIONES','NOTAS'
+  ];
+
+  const rows = results.filter(r => !r.error).map((r, i) => {
+    const g = id => { const el = document.getElementById(id); return `"${(el ? el.value : '').replace(/"/g,'""')}"`; };
+    const rx = (p,e,c) => g(`${p}_${e}_${c}`);
+    const diag = document.querySelector(`#card_${i} .diag-box`)?.textContent?.trim() || '';
+    return [
+      g(`fecha_${i}`),g(`names_${i}`),g(`apell_${i}`),g(`ced_${i}`),
+      g(`edad_${i}`),g(`sexo_${i}`),g(`fnac_${i}`),g(`tel_${i}`),
+      g(`dir_${i}`),g(`email_${i}`),
+      g(`av_${i}_od_sin_rx_vl`),g(`av_${i}_od_sin_rx_vc`),g(`av_${i}_od_ph_vl`),g(`av_${i}_od_ph_vc`),g(`av_${i}_od_con_rx_vl`),g(`av_${i}_od_con_rx_vc`),
+      g(`av_${i}_oi_sin_rx_vl`),g(`av_${i}_oi_sin_rx_vc`),g(`av_${i}_oi_ph_vl`),g(`av_${i}_oi_ph_vc`),g(`av_${i}_oi_con_rx_vl`),g(`av_${i}_oi_con_rx_vc`),
+      rx(`rxf_${i}`,'od','esf'),rx(`rxf_${i}`,'od','cil'),rx(`rxf_${i}`,'od','eje'),rx(`rxf_${i}`,'od','add'),rx(`rxf_${i}`,'od','alt'),rx(`rxf_${i}`,'od','dnp'),rx(`rxf_${i}`,'od','dp'),
+      rx(`rxf_${i}`,'oi','esf'),rx(`rxf_${i}`,'oi','cil'),rx(`rxf_${i}`,'oi','eje'),rx(`rxf_${i}`,'oi','add'),rx(`rxf_${i}`,'oi','alt'),rx(`rxf_${i}`,'oi','dnp'),rx(`rxf_${i}`,'oi','dp'),
+      `"${diag}"`,g(`obs_${i}`),g(`notas_${i}`)
+    ].join(',');
+  });
+
+  const csv = [header.join(','), ...rows].join('\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'fichas_clinicas.csv'; a.click();
+  URL.revokeObjectURL(url);
+  showToast('CSV descargado');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
+  
